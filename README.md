@@ -2,7 +2,7 @@
 
 在 DBX 工作台中浏览 JumpServer 授权资产，连接 SSH 终端、管理文件、打开 Web 应用，或获取并填入数据库临时凭证。
 
-> **[v0.5.0 下载](https://github.com/southernMortals/dbx-jumpserver/releases/tag/v0.5.0)**。本仓库发布未签名开发包。请按系统和 CPU 架构选择文件，安装前核对 SHA-256。
+> **[v0.5.1 下载](https://github.com/southernMortals/dbx-jumpserver/releases/tag/v0.5.1)**。本仓库发布未签名开发包。请按系统和 CPU 架构选择文件，安装前核对 SHA-256。
 
 本分支基于 [工作台 PR #6](https://github.com/Misaka10091/dbx-jumpserver/pull/6)，保留其中合入的 #1、#4 的工作。参考 [PR #7](https://github.com/Misaka10091/dbx-jumpserver/pull/7) 的接口选择方式，适配 [PR #8](https://github.com/Misaka10091/dbx-jumpserver/pull/8) 的 HTTP 开关。沿用原插件 ID，正式安装时请避免与商店版重复安装。
 
@@ -71,8 +71,8 @@ pnpm run package
 以 Windows x64 候选包为例：
 
 ```text
-dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.dbxp
-dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.artifact.json
+dist/io.github.misaka10091.jumpserver-0.5.1-windows-x64.dbxp
+dist/io.github.misaka10091.jumpserver-0.5.1-windows-x64.artifact.json
 ```
 
 发布包由 DBX 插件 CLI 生成。官方商店或私有仓库的签名需要另行申请。手动安装仅适用于信任此构建并允许安装未签名开发包的 DBX 环境。

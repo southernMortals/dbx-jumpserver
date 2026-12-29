@@ -14,7 +14,7 @@ import (
 )
 
 const pluginID = "io.github.misaka10091.jumpserver"
-const version = "0.5.0"
+const version = "0.5.1"
 
 type session struct {
 	client         *jmsClient

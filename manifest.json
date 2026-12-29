@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.misaka10091.jumpserver",
   "name": "JumpServer",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "dbx-jumpserver",
   "description": "多标签 SSH、SFTP 和独立 WebView2 应用工作台，支持 Chrome、数据库凭证和可选 MCP 工具。",
   "icon": "assets/plugin.svg",

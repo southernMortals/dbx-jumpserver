@@ -43,16 +43,16 @@ var operations = map[string]operationSpec{
 	"ssh_terminal_input":    {"full", "Send input to the currently open DBX terminal for the selected asset and account.", true, []string{"input", "appendNewline"}, []string{"input"}},
 	"ssh_run_bg":            {"full", "Start an audited job in a temporary JumpServer session managed by the desktop plugin process.", true, []string{"command", "timeoutSecs"}, []string{"command"}},
 	"ssh_task_status":       {"read", "Read a job state and captured output for this saved connection.", false, []string{"taskId"}, []string{"taskId"}},
-	"ssh_close":             {"write", "Close the current interactive terminal for the selected asset and account.", true, nil, nil},
+	"ssh_close":             {"full", "Close the current interactive terminal for the selected asset and account.", true, nil, nil},
 	"ssh_list_known_hosts":  {"read", "Show the saved native SSH gateway fingerprint for this asset.", true, nil, nil},
 	"ssh_list_connections":  {"read", "Show metadata for the DBX connection authorized for this call.", false, nil, nil},
-	"ssh_remove_known_host": {"write", "Remove the locally saved native SSH fingerprint after checking its exact value.", true, []string{"fingerprint"}, []string{"fingerprint"}},
+	"ssh_remove_known_host": {"full", "Remove the locally saved native SSH fingerprint after checking its exact value.", true, []string{"fingerprint"}, []string{"fingerprint"}},
 	"sftp_list_dir":         {"read", "List files in an authorized SFTP directory.", true, []string{"remotePath"}, []string{"remotePath"}},
 	"sftp_stat":             {"read", "Read metadata for an authorized SFTP path.", true, []string{"remotePath"}, []string{"remotePath"}},
 	"sftp_read_file":        {"read", "Read a small authorized SFTP file. Binary content can be returned as base64.", true, []string{"remotePath", "encoding"}, []string{"remotePath"}},
-	"sftp_upload":           {"write", "Upload a file from the DBX plugin transfers folder to the selected asset.", true, []string{"remotePath", "localPath", "overwrite"}, []string{"remotePath", "localPath"}},
-	"sftp_download":         {"write", "Download an authorized remote file to the DBX plugin transfers folder.", true, []string{"remotePath", "localPath"}, []string{"remotePath", "localPath"}},
-	"sftp_write_file":       {"write", "Write bounded text or base64 content to an authorized SFTP path.", true, []string{"remotePath", "content", "encoding", "overwrite"}, []string{"remotePath", "content"}},
+	"sftp_upload":           {"full", "Upload a file from the DBX plugin transfers folder to the selected asset.", true, []string{"remotePath", "localPath", "overwrite"}, []string{"remotePath", "localPath"}},
+	"sftp_download":         {"full", "Download an authorized remote file to the DBX plugin transfers folder.", true, []string{"remotePath", "localPath"}, []string{"remotePath", "localPath"}},
+	"sftp_write_file":       {"full", "Write bounded text or base64 content to an authorized SFTP path.", true, []string{"remotePath", "content", "encoding", "overwrite"}, []string{"remotePath", "content"}},
 }
 
 func operationTools() []object {

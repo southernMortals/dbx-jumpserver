@@ -19,7 +19,7 @@ func workbenchFixture(t *testing.T, handler http.HandlerFunc) (*plugin, *jmsClie
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	client, err := newClient(server.URL+"/api/v1", "test-key", "mock-secret")
+	client, err := newClient(server.URL+"/api/v1", "test-key", "mock-secret", false)
 	if err != nil {
 		t.Fatal(err)
 	}

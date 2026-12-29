@@ -103,7 +103,7 @@ func TestAccessKeyUsesAuditedSSHGatewayAndVerifiesKey(t *testing.T) {
 		}
 	}))
 	defer httpServer.Close()
-	c, err := newClient(httpServer.URL, "test-ak", "test-sk")
+	c, err := newClient(httpServer.URL, "test-ak", "test-sk", false)
 	if err != nil {
 		t.Fatal(err)
 	}

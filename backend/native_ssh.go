@@ -109,6 +109,12 @@ func (s *session) gatewayEndpoint(ctx context.Context, in sshSelection) (string,
 	}
 	endpoint := asObject(value)
 	host, port := strings.TrimSpace(text(endpoint["host"])), number(endpoint["ssh_port"])
+	if endpoint["is_active"] == false {
+		return "", errors.New("JumpServer SSH 网关已停用")
+	}
+	if endpoint["host"] == "" {
+		host = s.client.base.Hostname()
+	}
 	if s.sshHost != "" {
 		host = s.sshHost
 	}

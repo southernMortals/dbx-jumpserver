@@ -2,7 +2,21 @@
 
 在 DBX 工作台中浏览 JumpServer 授权资产，连接 SSH 终端、管理文件、打开 Web 应用，或获取并填入数据库临时凭证。
 
-> **0.4.1 候选版**。本地构建的包未经签名。正式安装需要经过 DBX Store 或私有插件仓库的签名流程。
+> **0.5.0 候选版**。本地构建的包未经签名。正式安装需要经过 DBX Store 或私有插件仓库的签名流程。
+
+本分支基于 [工作台 PR #6](https://github.com/Misaka10091/dbx-jumpserver/pull/6)，保留其中合入的 #1、#4 的工作。参考 [PR #7](https://github.com/Misaka10091/dbx-jumpserver/pull/7) 的接口选择方式，适配 [PR #8](https://github.com/Misaka10091/dbx-jumpserver/pull/8) 的 HTTP 开关。沿用原插件 ID，正式安装时请避免与商店版重复安装。
+
+## 连接与版本选择
+
+可粘贴站点根地址或工作台链接，例如 `https://jms.example/ui/#/workbench/home`。插件会保留部署路径前缀，并把工作台路由转换为 API 根路径。非回环 HTTP 默认拒绝，只有对应连接勾选「允许明文 HTTP」才会放行。
+
+| 数据库接口模式 | 用途 |
+| --- | --- |
+| 自动识别 | 默认探测旧版授权资产接口，收到 404 或 405 时改用 self 接口。403 不触发切换 |
+| 旧版 | 对应 2.x 和早期 3.x 的应用、资产和 system_user 接口 |
+| 3.10.x 或 4.x | 两项都使用 self 资产和 permed_accounts，跳过旧版接口探测。根据服务端返回的账号别名和端口字段适配差异 |
+
+SSH 和 SFTP 单独判断接口能力。v4.10.4 的 [授权账号字段](https://github.com/jumpserver/jumpserver/blob/v4.10.4/apps/perms/serializers/user_permission.py) 和 [网关端口](https://github.com/jumpserver/jumpserver/blob/v4.10.4/apps/terminal/serializers/endpoint.py) 已用模拟响应验证。数据库令牌的实际有效期以服务端为准。不同版本的验证码、SSO、KoKo 和文件协议仍需在部署环境验证。
 
 ## 资产工作台
 
@@ -17,6 +31,16 @@
 旧连接默认使用 AccessKey，SSH 通过 KoKo 原生网关连接。首次连接需核对主机密钥指纹。使用「账号密码（SSH）」时通过 KoKo 网页终端连接。也可启用「AccessKey 模式使用网页终端」，此时网页账号必须与 AccessKey 属于同一 JumpServer 用户。
 
 MCP 功能默认关闭。需要时在对应连接中开启「允许 MCP 只读巡检」或「启用 SSH 和 SFTP 的 MCP 工具」，并在 DBX 单独授予所需工具权限。工作台和 MCP 都受 JumpServer 授权限制。同一资产和账号同时打开多个终端时，无法唯一定位的终端输入和关闭操作会被拒绝。
+
+### 接入外部 AI 客户端
+
+1. 在 DBX 桌面端保存并测试连接。先只开启「允许 MCP 只读巡检」。原生 SSH 需要先在桌面端核对网关指纹，网页登录需要先完成验证码等交互。
+2. 打开 DBX 设置 → MCP → 能力，选择 JumpServer，开启外部 MCP 并将授权上限设为只读。仅放行巡检工具集。在权限管理中仅授权目标连接。
+3. 在「接入方式」中使用 DBX 生成的配置连接客户端。插件后端使用 DBX 协议，外部客户端由 DBX MCP Server 统一接入。无需把 JumpServer 密钥写进客户端配置。
+4. 直接列出模式下，先用 `dbx_jumpserver__ssh_list_organizations` 验证可见组织，再用 `dbx_jumpserver__ssh_list_assets` 查询所选组织。多个连接时用 `dbx_connection` 选择已授权连接。按需发现模式下使用 DBX 的插件发现入口。
+5. 只读巡检提供组织、资产、账号查询和固定检查。另行启用 SSH 和 SFTP 工具后，读取文件也可能让 AI 看到敏感内容。请按需单独授权。命令、终端输入、关闭会话、删除指纹及文件传输和写入均声明为完全访问。建议先在 DBX 权限管理中打开高危工具逐次人工确认，该选项由宿主管理。
+
+共 20 个工具，可供内置 AI 和外部 MCP 使用。工具只使用 DBX 绑定的连接，模型传入的连接标识不作为凭据来源。详见 [DBX MCP 文档](https://github.com/t8y2/dbx/blob/main/docs/content/docs/mcp.cn.mdx)。
 
 ## 数据库凭证
 
@@ -44,11 +68,11 @@ pnpm dev
 pnpm run package
 ```
 
-当前生成的 Windows x64 候选包：
+以 Windows x64 候选包为例：
 
 ```text
-dist/io.github.misaka10091.jumpserver-0.4.1-windows-x64.dbxp
-dist/io.github.misaka10091.jumpserver-0.4.1-windows-x64.artifact.json
+dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.dbxp
+dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.artifact.json
 ```
 
 这是官方插件 CLI 生成的**未签名**候选包。正式 DBX 会校验安装包签名，不能直接当作商店已签名插件安装。macOS / Linux 需要在对应平台重新打包。
@@ -58,8 +82,8 @@ dist/io.github.misaka10091.jumpserver-0.4.1-windows-x64.artifact.json
 推送与 `manifest.json` 版本一致的 tag 即会触发 `.github/workflows/plugin-release.yml`：
 
 ```bash
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 工作流会先创建 GitHub Release，再调用 DBX 官方 reusable workflow 构建并上传：
@@ -74,7 +98,7 @@ tag 必须是 `v<manifest.version>`，不匹配会直接失败。Release 资产�
 
 1. 在 JumpServer 中创建个人 API Key，记录 **AccessKey ID** 和 **AccessKey Secret**。
 2. 在 DBX 新建连接，选择 **JumpServer 凭证服务**。
-3. 填写 JumpServer HTTPS 地址、AccessKey ID、AccessKey Secret；组织 ID 可留空，进入工作台后再选；令牌有效期默认 60 分钟。
+3. 填写 JumpServer 地址（推荐 HTTPS）、AccessKey ID、AccessKey Secret；组织 ID 可留空，进入工作台后再选；令牌有效期默认 60 分钟。
 4. 测试并连接该凭证服务，打开对应工作台。
 5. 打开「数据库凭证」，选择实际组织、资源类型（应用或资产）、数据库和系统账号。
 6. 选择目标 DBX 连接，或保留“新建数据库连接”。
@@ -99,7 +123,7 @@ tag 必须是 `v<manifest.version>`，不匹配会直接失败。Release 资产�
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | 连接名称 | 是 | 例如“JumpServer / MySQL” |
-| JumpServer 地址 | 是 | 自己的 HTTPS 地址，例如 `https://jumpserver.example.com` |
+| JumpServer 地址 | 是 | 站点或工作台地址，例如 `https://jumpserver.example.com` |
 | AccessKey ID | AccessKey 模式 | JumpServer 个人 API Key ID |
 | AccessKey Secret | AccessKey 模式 | JumpServer 个人 API Key Secret |
 | JumpServer 登录账号和密码 | 网页终端模式 | 登录 KoKo 网页终端 |
@@ -141,7 +165,7 @@ DBX 工作台使用 `sandbox="allow-scripts"`，不放开原生表单提交，�
 
 - AccessKey ID / Secret 由 DBX Secret Store 管理，Sidecar 仅在连接期间保留必要凭据。
 - 工作台配置存储只包含配置名称、组织/资源/账号/目标 ID、数据库名和更新地址开关；不保存密码或令牌。
-- JumpServer API 使用 HTTPS 证书校验，HTTP 跳转不会携带签名凭据继续请求。
+- HTTPS 始终校验证书，签名 API 请求不跟随重定向。HTTP 和 WS 不加密流量，登录会话、临时凭证、终端内容和文件可能泄露或被篡改。仅在可信网络中使用。
 - 已保存连接的临时凭证通过宿主桥直接传入编辑草稿。新建连接使用的 `dbx://` 链接包含临时凭证。
 - “获取参数”仅在当前工作台内显示临时凭证，可点击“清除显示”；复制密码会写入系统剪贴板。
 

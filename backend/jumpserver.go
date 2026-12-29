@@ -72,24 +72,33 @@ func (e *apiError) Error() string {
 	return fmt.Sprintf("JumpServer %s /api/v1%s：HTTP %d：%s", e.method, e.path, e.status, hint)
 }
 
-func newClient(endpoint, ak, sk string) (*jmsClient, error) {
+func newClient(endpoint, ak, sk string, allowHTTP bool) (*jmsClient, error) {
 	if strings.TrimSpace(ak) == "" || sk == "" || strings.ContainsAny(ak, "\r\n\"") {
 		return nil, errors.New("请填写 AccessKey ID 和 Secret")
 	}
-	return newClientWithAuth(endpoint, ak, sk)
+	return newClientWithAuth(endpoint, ak, sk, allowHTTP)
 }
 
-func newClientWithAuth(endpoint, ak, sk string) (*jmsClient, error) {
+func newClientWithAuth(endpoint, ak, sk string, allowHTTP bool) (*jmsClient, error) {
 	u, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("JumpServer 地址无效，请填写 HTTPS 地址")
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery ||
+		(u.Scheme != "http" && u.Scheme != "https") {
+		return nil, errors.New("JumpServer 地址无效，请填写 HTTPS 或 HTTP 地址")
 	}
-	host := u.Hostname()
-	ip := net.ParseIP(host)
-	if u.Scheme != "https" && !(u.Scheme == "http" && (host == "localhost" || (ip != nil && ip.IsLoopback()))) {
-		return nil, errors.New("JumpServer 必须使用 HTTPS（本机调试除外）")
+	if u.Scheme == "http" && !allowHTTP {
+		host := u.Hostname()
+		if host != "localhost" && !net.ParseIP(host).IsLoopback() {
+			return nil, errors.New("请使用 HTTPS，或仅在可信网络中开启「允许明文 HTTP」")
+		}
 	}
 	path := strings.TrimRight(u.Path, "/")
+	// Accept a pasted workbench URL without forwarding frontend routes to the API.
+	if strings.HasSuffix(path, "/ui") && (u.Fragment == "/workbench" || strings.HasPrefix(u.Fragment, "/workbench/")) {
+		path = strings.TrimSuffix(path, "/ui")
+		u.Fragment, u.RawFragment = "", ""
+	} else if u.Fragment != "" {
+		return nil, errors.New("JumpServer 地址包含无效片段")
+	}
 	if strings.HasSuffix(path, "/api/v1") {
 		path = strings.TrimSuffix(path, "/api/v1")
 	} else if strings.HasSuffix(path, "/api") {
@@ -252,7 +261,7 @@ func (c *jmsClient) usesModernAPI() bool {
 	return c.v4
 }
 
-// 旧接口返回 404 时使用 v3.10 和 v4 的资产接口。权限或网络错误不改变版本判断。
+// 旧接口返回 404 或 405 时使用 v3.10 和 v4 的资产接口。权限或网络错误不改变版本判断。
 func (c *jmsClient) detectAPIVersion(ctx context.Context, org string) {
 	c.apiMu.Lock()
 	defer c.apiMu.Unlock()
@@ -260,12 +269,11 @@ func (c *jmsClient) detectAPIVersion(ctx context.Context, org string) {
 		return
 	}
 	_, err := c.request(ctx, "GET", legacyAssets, org, url.Values{"limit": {"1"}, "offset": {"0"}}, nil)
-	var apiErr *apiError
 	if err == nil {
 		c.probed = true
 		return
 	}
-	if errors.As(err, &apiErr) && apiErr.status == 404 {
+	if missingEndpoint(err) {
 		c.v4 = true
 		c.probed = true
 	}
@@ -694,7 +702,7 @@ func validateDiscoveredEndpoint(host string, port int) error {
 
 // endpointPortField maps a database protocol name to the per-protocol port
 // field used by JumpServer v3.10.24's EndpointSerializer (mysql_port,
-// postgresql_port, etc.).  v4 replaced these with a single magnus_port.
+// postgresql_port, etc.). v4.10.4 also uses these fields.
 func endpointPortField(protocol string) string {
 	switch strings.ToLower(protocol) {
 	case "postgres":
@@ -724,14 +732,21 @@ func (c *jmsClient) databaseEndpoint(ctx context.Context, org, kind, resourceID,
 		return "", 0, err
 	}
 	endpoint := asObject(value)
+	if endpoint["is_active"] == false {
+		return "", 0, errors.New("JumpServer 数据库代理已停用")
+	}
 	host := strings.TrimSpace(text(endpoint["host"]))
+	// The v4.10.4 EndpointSerializer specifies the browser host for an empty host.
+	if endpoint["host"] == "" && number(endpoint[endpointPortField(protocol)]) > 0 {
+		host = c.base.Hostname()
+	}
 	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
 		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	}
 	// Port lookup chain:
 	//   1. magnus_listen_db_port  – old v3 (≤3.8)
 	//   2. magnus_port            – v4.10.19+ unified port
-	//   3. <protocol>_port        – v3.10.24 per-protocol fields
+	//   3. <protocol>_port        – v3.10.24 / v4.10.4 per-protocol fields
 	port := number(endpoint["magnus_listen_db_port"])
 	if port == 0 {
 		port = number(endpoint["magnus_port"])

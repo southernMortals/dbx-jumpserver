@@ -80,7 +80,7 @@ func TestWebLoginUsesEncryptedFormAndCSRFSession(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := newClientWithAuth(server.URL, "", "")
+	client, err := newClientWithAuth(server.URL, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestWebLoginRejectsRedirectToAnotherSite(t *testing.T) {
 	}))
 	defer login.Close()
 
-	client, err := newClientWithAuth(login.URL, "", "")
+	client, err := newClientWithAuth(login.URL, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

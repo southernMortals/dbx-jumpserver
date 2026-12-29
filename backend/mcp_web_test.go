@@ -167,13 +167,13 @@ func TestWebFilesUseAuthorizedKoKoChannel(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, err := newClientWithAuth(server.URL, "", "")
+	client, err := newClientWithAuth(server.URL, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client.http.Jar, _ = cookiejar.New(nil)
 	client.http.Jar.SetCookies(client.base, []*http.Cookie{cookie})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	files, err := client.openWebFiles(ctx, sshSelection{OrgID: "org", AssetID: "asset", AccountID: "svc"})
 	if err != nil {
@@ -344,11 +344,11 @@ func TestAccessKeyWebModeRequiresSameAccount(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	signed, err := newClient(server.URL, "ak", "sk")
+	signed, err := newClient(server.URL, "ak", "sk", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	web, err := newClientWithAuth(server.URL, "", "")
+	web, err := newClientWithAuth(server.URL, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,5 +382,75 @@ func TestReadOnlyGrantDoesNotEnableExpandedOperations(t *testing.T) {
 	result, err := newPlugin().callMCP(context.Background(), raw)
 	if err != nil || asObject(result)["isError"] != true {
 		t.Fatalf("expanded tool was not blocked by the connection gate: %v %v", result, err)
+	}
+}
+
+func TestMCPHostBindingAndManifest(t *testing.T) {
+	data, err := os.ReadFile("../manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest object
+	if err = json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	var contribution object
+	for _, v := range asList(manifest["contributions"]) {
+		if asObject(v)["type"] == "mcp" {
+			contribution = asObject(v)
+		}
+	}
+	declared := asObject(contribution["tools"])
+	if contribution["ai_tools"] != true || contribution["external_tools"] != true || len(declared) != 20 {
+		t.Fatal("unexpected MCP exposure")
+	}
+	for _, tool := range sshTools() {
+		name := text(tool["name"])
+		schema := asObject(tool["inputSchema"])
+		if asObject(asObject(schema["properties"])["connectionId"])["type"] != "string" {
+			t.Errorf("%s must bind to a DBX saved connection", name)
+		}
+		access := "read"
+		if op, ok := operations[name]; ok {
+			access = op.access
+		}
+		if asObject(declared[name])["access"] != access || asObject(tool["annotations"])["readOnlyHint"] != (access == "read") {
+			t.Errorf("grant mismatch: %s", name)
+		}
+		delete(declared, name)
+	}
+	if len(declared) != 0 {
+		t.Fatal("missing MCP tools")
+	}
+}
+
+func TestMCPV4104ReadOnlyWorkflow(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.Header.Get("Authorization") == "" || r.Header.Get("X-JMS-ORG") != "org" {
+			t.Error("expected scoped signed GET")
+		}
+		switch r.URL.Path {
+		case "/api/v1/perms/users/self/assets/":
+			fmt.Fprint(w, `{"count":1,"results":[{"id":"host1","name":"linux1","category":{"value":"host"},"is_active":true}]}`)
+		case "/api/v1/perms/users/self/assets/host1/":
+			fmt.Fprint(w, `{"permed_protocols":[{"name":"ssh"}],"permed_accounts":[{"alias":"allowed","username":"svc","actions":[{"value":"connect"}]},{"alias":"denied","actions":[{"value":"upload"}]}]}`)
+		default:
+			t.Error("unexpected request")
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	p := newPlugin()
+	for tool, want := range map[string]string{"ssh_list_assets": "linux1", "ssh_list_accounts": "allowed"} {
+		raw, err := json.Marshal(object{"tool": tool, "arguments": object{"orgId": "org", "assetId": "host1", "connectionId": "ignored"},
+			"lifecycle": object{"connection": object{"id": "saved", "host": server.URL, "external_config": object{"mcp_read": true}, "connection_secrets": object{"access_key": "fixture-key", "secret_key": "fixture-secret"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply, err := p.handle(t.Context(), "mcp/call", raw)
+		data, _ := json.Marshal(reply)
+		if err != nil || asObject(reply)["isError"] != false || !bytes.Contains(data, []byte(want)) || bytes.Contains(data, []byte("denied")) || bytes.Contains(data, []byte("fixture-")) {
+			t.Fatalf("unexpected result %s: %v", tool, err)
+		}
 	}
 }

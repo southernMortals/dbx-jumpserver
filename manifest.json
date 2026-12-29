@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.misaka10091.jumpserver",
   "name": "JumpServer",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "dbx-jumpserver",
   "description": "多标签 SSH、SFTP 和独立 WebView2 应用工作台，支持 Chrome、数据库凭证和可选 MCP 工具。",
   "icon": "assets/plugin.svg",
@@ -52,6 +52,27 @@
           "binding": "host",
           "placeholder": "https://jumpserver.example.com",
           "required": true
+        },
+        {
+          "key": "allow_http",
+          "label": "允许明文 HTTP",
+          "type": "boolean",
+          "binding": "config",
+          "default": false,
+          "description": "仅限可信网络。HTTP 和 WS 不加密流量，登录会话、临时凭证、终端内容和文件可能泄露。"
+        },
+        {
+          "key": "api_version",
+          "label": "数据库接口模式",
+          "type": "select",
+          "binding": "config",
+          "default": "auto",
+          "options": [
+            { "label": "自动识别（推荐）", "value": "auto" },
+            { "label": "旧版（2.x / 早期 3.x）", "value": "v2" },
+            { "label": "3.10.x（self 资产）", "value": "v3" },
+            { "label": "4.x（self 资产）", "value": "v4" }
+          ]
         },
         {
           "key": "auth_method",
@@ -326,7 +347,7 @@
           "type": "boolean",
           "binding": "config",
           "default": false,
-          "description": "允许 DBX 按各工具的读取、写入或完全访问权限授权此连接。"
+          "description": "文件内容可能包含敏感信息。命令、终端交互和文件写入需完全访问权限，建议开启 DBX 高危工具逐次确认。"
         }
       ],
       "capabilities": [
@@ -391,7 +412,7 @@
         },
         "ssh_close": {
           "toolset": "exec",
-          "access": "write"
+          "access": "full"
         },
         "ssh_list_known_hosts": {
           "toolset": "exec",
@@ -403,7 +424,7 @@
         },
         "ssh_remove_known_host": {
           "toolset": "exec",
-          "access": "write"
+          "access": "full"
         },
         "sftp_list_dir": {
           "toolset": "sftp",
@@ -419,15 +440,15 @@
         },
         "sftp_upload": {
           "toolset": "sftp",
-          "access": "write"
+          "access": "full"
         },
         "sftp_download": {
           "toolset": "sftp",
-          "access": "write"
+          "access": "full"
         },
         "sftp_write_file": {
           "toolset": "sftp",
-          "access": "write"
+          "access": "full"
         }
       },
       "toolsets": [

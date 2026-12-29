@@ -14,7 +14,7 @@ import (
 )
 
 const pluginID = "io.github.misaka10091.jumpserver"
-const version = "0.4.1"
+const version = "0.5.0"
 
 type session struct {
 	client         *jmsClient
@@ -76,23 +76,34 @@ func parseSession(raw json.RawMessage) (string, *session, error) {
 	if err := json.Unmarshal(raw, &in); err != nil || in.Connection.ID == "" {
 		return "", nil, errors.New("缺少 JumpServer 凭证服务连接")
 	}
-	// The API endpoint is an HTTPS URL, not a DBX TCP tunnel target.
+	// The API endpoint is a URL, not a DBX TCP tunnel target.
 	if in.Runtime.Proxy != nil || (in.Runtime.Host != "" && in.Runtime.Host != in.Connection.Host) {
-		return "", nil, errors.New("JumpServer API 凭证服务暂不支持 DBX 隧道；请使用可直连的 HTTPS 地址")
+		return "", nil, errors.New("JumpServer API 凭证服务暂不支持 DBX 隧道；请使用可直连的 JumpServer 地址")
 	}
 	c := in.Connection
+	allowHTTP, _ := c.Config["allow_http"].(bool)
 	var client *jmsClient
 	var err error
 	auth := text(c.Config["auth_method"])
 	if auth == "password" {
-		client, err = newClientWithAuth(c.Host, "", "")
+		client, err = newClientWithAuth(c.Host, "", "", allowHTTP)
 	} else if auth == "" || auth == "access_key" {
-		client, err = newClient(c.Host, c.Secrets["access_key"], c.Secrets["secret_key"])
+		client, err = newClient(c.Host, c.Secrets["access_key"], c.Secrets["secret_key"], allowHTTP)
 	} else {
 		return "", nil, errors.New("不支持的 JumpServer 认证方式")
 	}
 	if err != nil {
 		return "", nil, err
+	}
+	// Pin only the database API layout. SSH has independent per-route fallback.
+	switch c.Config["api_version"] {
+	case nil, "", "auto":
+	case "v2":
+		client.probed = true
+	case "v3", "v4":
+		client.v4, client.probed = true, true
+	default:
+		return "", nil, errors.New("不支持的 JumpServer 数据库接口模式")
 	}
 	minutes := number(c.Config["expire_minutes"])
 	if minutes == 0 {
@@ -130,7 +141,7 @@ func parseSession(raw json.RawMessage) (string, *session, error) {
 		s.loginUsername = c.Username
 		s.loginPassword = c.Secrets["login_password"]
 	} else if enabled, _ := c.Config["ak_web_terminal"].(bool); enabled {
-		s.terminalWeb, err = newClientWithAuth(c.Host, "", "")
+		s.terminalWeb, err = newClientWithAuth(c.Host, "", "", allowHTTP)
 		if err != nil {
 			return "", nil, err
 		}

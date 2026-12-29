@@ -228,7 +228,15 @@ func sshTools() []object {
 				"check": object{"type": "string", "enum": []string{"hostname", "whoami", "uptime", "kernel", "disk"}}},
 			"orgId", "assetId", "accountId", "check"),
 	}
-	return append(tools, operationTools()...)
+	tools = append(tools, operationTools()...)
+	// DBX uses this property to bind a saved connection, then removes it
+	// from the external schema. Only the host lifecycle supplies credentials.
+	for _, tool := range tools {
+		schema := asObject(tool["inputSchema"])
+		asObject(schema["properties"])["connectionId"] = str("Saved connection selected by DBX")
+		schema["required"] = append(schema["required"].([]string), "connectionId")
+	}
+	return tools
 }
 
 func mcpResult(value any, err error) (any, error) {
@@ -266,6 +274,11 @@ func (p *plugin) callMCP(ctx context.Context, raw json.RawMessage) (any, error) 
 		}
 	} else if !s.mcpRead && !s.mcpOperations {
 		return mcpResult(nil, errors.New("此 JumpServer 连接未开启 MCP 只读巡检"))
+	}
+	// Discard any target connection supplied in arguments, including batch items.
+	call.Arguments.Connection = id
+	for i := range call.Arguments.Targets {
+		call.Arguments.Targets[i].Connection = id
 	}
 	defer s.closeIdle()
 	p.mu.RLock()

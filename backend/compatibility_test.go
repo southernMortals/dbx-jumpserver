@@ -83,7 +83,7 @@ func TestSmartEndpointUsesApplicationAndAssetQueryContracts(t *testing.T) {
 				_ = json.NewEncoder(w).Encode(object{"host": "[2001:db8::1]", "magnus_listen_db_port": 33061, "http_port": 80, "ssh_port": 2222})
 			}))
 			defer server.Close()
-			client, _ := newClient(server.URL, "ak", "sk")
+			client, _ := newClient(server.URL, "ak", "sk", false)
 			host, port, err := client.databaseEndpoint(context.Background(), "org-id", tc.kind, "resource-id", tc.protocol)
 			if err != nil || host != "2001:db8::1" || port != 33061 {
 				t.Fatal("wrong database endpoint; HTTP/SSH ports must not be used", err)
@@ -143,5 +143,61 @@ func TestCredentialServiceDoesNotRequireGatewaySettings(t *testing.T) {
 	id, _, err := parseSession(raw)
 	if err != nil || id != "service" {
 		t.Fatal("API profile must not require a manual database endpoint", err)
+	}
+}
+
+func TestWorkbenchConnectionOptions(t *testing.T) {
+	for _, tc := range []struct {
+		config          string
+		ok, modern, web bool
+	}{
+		{`{"auth_method":"password"}`, false, false, false},
+		{`{"auth_method":"password","allow_http":true,"api_version":"v4"}`, true, true, true},
+		{`{"allow_http":true,"ak_web_terminal":true,"ak_web_username":"user","api_version":"v3"}`, true, true, true},
+		{`{"allow_http":true,"api_version":"v2"}`, true, false, false},
+		{`{"allow_http":true,"api_version":"other"}`, false, false, false},
+	} {
+		raw := json.RawMessage(`{"connection":{"id":"fixture","host":"http://jms.example/ui/#/workbench/home","username":"user","external_config":` + tc.config + `,"connection_secrets":{"access_key":"ak","secret_key":"sk","login_password":"fixture","ak_web_password":"fixture"}}}`)
+		_, s, err := parseSession(raw)
+		if (err == nil) != tc.ok {
+			t.Fatalf("%s: unexpected error %v", tc.config, err)
+		}
+		if !tc.ok {
+			continue
+		}
+		if !s.client.probed || s.client.usesModernAPI() != tc.modern || (s.terminalWeb != nil) != tc.web || s.client.base.String() != "http://jms.example/api/v1" {
+			t.Fatalf("unexpected session for %s", tc.config)
+		}
+	}
+}
+
+func TestV4104ProtocolPortAndEmptyDefaultHost(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(object{"host": "", "mysql_port": 33061, "postgresql_port": 54321, "ssh_port": 2222, "is_active": true})
+	}))
+	defer server.Close()
+	c, _ := newClient(server.URL, "ak", "sk", false)
+	host, port, err := c.databaseEndpoint(context.Background(), "org", "asset", "db", "postgresql")
+	if err != nil || host != c.base.Hostname() || port != 54321 {
+		t.Fatal(host, port, err)
+	}
+}
+
+func TestV4104GatewayAndDisabledEndpoints(t *testing.T) {
+	for _, active := range []bool{true, false} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(object{"host": "", "ssh_port": 2222, "mysql_port": 33061, "is_active": active})
+		}))
+		t.Cleanup(server.Close)
+		c, _ := newClient(server.URL, "ak", "sk", false)
+		s := session{client: c}
+		addr, err := s.gatewayEndpoint(t.Context(), sshSelection{OrgID: "org", AssetID: "host"})
+		if (err == nil) != active || (active && addr != c.base.Hostname()+":2222") {
+			t.Fatal(addr, err)
+		}
+		_, _, err = c.databaseEndpoint(t.Context(), "org", "asset", "db", "mysql")
+		if (err == nil) != active {
+			t.Fatal("wrong endpoint state", err)
+		}
 	}
 }

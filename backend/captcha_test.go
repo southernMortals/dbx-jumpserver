@@ -59,7 +59,7 @@ func TestCaptchaRemainsInMemoryForAllPromptResults(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer server.Close()
-			client, err := newClientWithAuth(server.URL, "", "")
+			client, err := newClientWithAuth(server.URL, "", "", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +89,7 @@ func TestCaptchaRemainsInMemoryForAllPromptResults(t *testing.T) {
 }
 
 func TestOldHostDoesNotOpenExternalCaptcha(t *testing.T) {
-	client, err := newClientWithAuth("https://fixture.example", "", "")
+	client, err := newClientWithAuth("https://fixture.example", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestInlineChallengeUsesDynamicCode(t *testing.T) {
 		http.Redirect(w, r, "/ui/", http.StatusFound)
 	}))
 	defer server.Close()
-	c, err := newClientWithAuth(server.URL, "", "")
+	c, err := newClientWithAuth(server.URL, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

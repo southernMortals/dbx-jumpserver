@@ -165,6 +165,9 @@ func (c *jmsClient) sshAccounts(ctx context.Context, in sshSelection) ([]sshAcco
 	}
 	items := []sshAccount{}
 	for _, row := range rows {
+		if actions, present := row["actions"]; !legacy && present && !permitted(actions) {
+			continue
+		}
 		id := text(row["alias"])
 		if legacy {
 			if !supportsSSH(row["protocol"]) {

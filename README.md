@@ -77,22 +77,9 @@ dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.artifact.json
 
 这是官方插件 CLI 生成的**未签名**候选包。正式 DBX 会校验安装包签名，不能直接当作商店已签名插件安装。macOS / Linux 需要在对应平台重新打包。
 
-### 发布 GitHub Release
+### 发布前检查
 
-推送与 `manifest.json` 版本一致的 tag 即会触发 `.github/workflows/plugin-release.yml`：
-
-```bash
-git tag v0.5.0
-git push origin v0.5.0
-```
-
-工作流会先创建 GitHub Release，再调用 DBX 官方 reusable workflow 构建并上传：
-
-- 五个平台的未签名 `.dbxp`：Linux x64/ARM64、Windows x64、macOS Intel/Apple Silicon
-- 每个包对应的 `.artifact.json`
-- 汇总的 `release-candidates.json`
-
-tag 必须是 `v<manifest.version>`，不匹配会直接失败。Release 资产不可覆盖，修改版本或内容时必须发布新的语义版本。
+本分支沿用 fork 原始发布工作流。当前工作流仍指定 Go 1.23，且缺少终端资源构建步骤。发布前请将 Go 调整至 1.26 或更高，并在打包前执行 `pnpm run build`。当前请使用上面的本地构建命令生成候选包，不要直接推送发布标签。
 
 ## 快速开始
 

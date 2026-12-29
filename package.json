@@ -6,6 +6,7 @@
   "packageManager": "pnpm@11.28.5",
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/build-ui.mjs --release-only",
     "dev": "pnpm run build && dbx-plugin dev --path .",
     "package": "pnpm run build && dbx-plugin package .",
     "test:ui": "node --test --test-isolation=none tests/ui.test.mjs",

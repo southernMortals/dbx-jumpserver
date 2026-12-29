@@ -2,6 +2,9 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// The DBX release workflow runs pnpm install followed by the CLI directly.
+if (process.argv.includes('--release-only') && !process.env.DBX_PLUGIN_TARGET) process.exit(0);
+
 const folder = new URL('../ui/vendor/', import.meta.url);
 await mkdir(folder, { recursive: true });
 const xterm = new URL('../node_modules/@xterm/xterm/', import.meta.url);

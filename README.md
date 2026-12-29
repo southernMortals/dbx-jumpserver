@@ -2,7 +2,7 @@
 
 在 DBX 工作台中浏览 JumpServer 授权资产，连接 SSH 终端、管理文件、打开 Web 应用，或获取并填入数据库临时凭证。
 
-> **0.5.0 候选版**。本地构建的包未经签名。正式安装需要经过 DBX Store 或私有插件仓库的签名流程。
+> **[v0.5.0 下载](https://github.com/southernMortals/dbx-jumpserver/releases/tag/v0.5.0)**。本仓库发布未签名开发包。请按系统和 CPU 架构选择文件，安装前核对 SHA-256。
 
 本分支基于 [工作台 PR #6](https://github.com/Misaka10091/dbx-jumpserver/pull/6)，保留其中合入的 #1、#4 的工作。参考 [PR #7](https://github.com/Misaka10091/dbx-jumpserver/pull/7) 的接口选择方式，适配 [PR #8](https://github.com/Misaka10091/dbx-jumpserver/pull/8) 的 HTTP 开关。沿用原插件 ID，正式安装时请避免与商店版重复安装。
 
@@ -75,11 +75,11 @@ dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.dbxp
 dist/io.github.misaka10091.jumpserver-0.5.0-windows-x64.artifact.json
 ```
 
-这是官方插件 CLI 生成的**未签名**候选包。正式 DBX 会校验安装包签名，不能直接当作商店已签名插件安装。macOS / Linux 需要在对应平台重新打包。
+发布包由 DBX 插件 CLI 生成。官方商店或私有仓库的签名需要另行申请。手动安装仅适用于信任此构建并允许安装未签名开发包的 DBX 环境。
 
 ### 发布前检查
 
-本分支沿用 fork 原始发布工作流。当前工作流仍指定 Go 1.23，且缺少终端资源构建步骤。发布前请将 Go 调整至 1.26 或更高，并在打包前执行 `pnpm run build`。当前请使用上面的本地构建命令生成候选包，不要直接推送发布标签。
+发布矩阵包含 macOS Intel、macOS Apple Silicon、Linux x64、Linux ARM64 和 Windows x64。工作流设置 `DBX_PLUGIN_TARGET` 后，`pnpm install --frozen-lockfile` 会在安装依赖后构建终端资源及对应平台组件。构建需要 Go 1.26 或更高版本，使用旧工具链时需允许 Go 根据 `backend/go.mod` 自动选择工具链。请校验每个包的目标架构、资源文件和校验和。
 
 ## 快速开始
 
@@ -146,7 +146,7 @@ DBX 工作台使用 `sandbox="allow-scripts"`，不放开原生表单提交，�
 - 保留旧接口的 `system_user` 模型。新接口通过 `/api/v1/perms/users/self/assets/` 查询当前用户授权资产，从详情的 `permed_accounts` 读取账号。若返回 403，请核对组织和资产授权。详见 [JumpServer API 接入参考](docs/JUMPSERVER_API.md)。
 - 自动预填新建连接需要 Sidecar 和 DBX 桌面版运行在同一台电脑。Web / Docker 部署可用 **获取参数** 手动填入。
 - 预填支持 DBX 内置 MySQL、PostgreSQL 和 SQL Server 的字段模式连接。可用字段由 DBX 根据目标连接判断。
-- 尚未使用真实 JumpServer 凭据做完整端到端验证，也未在已签名安装的 DBX 客户端中完成最终验证。
+- 已在 macOS Intel 上验证 JumpServer 4.10.4 的资产查询、终端和 MCP 命令调用。其他平台及登录方式尚未完成全部实机验证。
 
 ## 安全说明
 
